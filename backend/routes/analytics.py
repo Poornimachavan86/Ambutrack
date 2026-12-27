@@ -1,7 +1,9 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, jsonify
+from flask import Blueprint, current_app, jsonify, request
+import math
+import statistics
 
 from routes.auth import require_role
 
@@ -115,3 +117,74 @@ def summary():
     except Exception:
         current_app.logger.exception("Failed to calculate analytics")
         return jsonify({"error": "Unable to calculate analytics."}), 502
+
+
+@analytics_api.get("/analytics/sensors")
+@require_role("admin")
+def sensor_analytics():
+    source = request.args.get("source")
+    ambulance_id = request.args.get("ambulance_id")
+    try:
+        query = (
+            _db()
+            .table("ambulance_telemetry")
+            .select("ambulance_id,recorded_at,speed,battery,source")
+            .order("recorded_at", desc=True)
+            .limit(2000)
+        )
+        if source:
+            query = query.eq("source", source)
+        if ambulance_id:
+            query = query.eq("ambulance_id", ambulance_id)
+        rows = query.execute().data or []
+
+        def stats(field):
+            values = [
+                float(row[field])
+                for row in rows
+                if row.get(field) is not None and math.isfinite(float(row[field]))
+            ]
+            if not values:
+                return {"count": 0, "mean": None, "median": None, "minimum": None,
+                        "maximum": None, "standard_deviation": None}
+            deviation = statistics.pstdev(values) if len(values) > 1 else 0
+            return {
+                "count": len(values),
+                "mean": round(statistics.fmean(values), 3),
+                "median": round(statistics.median(values), 3),
+                "minimum": round(min(values), 3),
+                "maximum": round(max(values), 3),
+                "standard_deviation": round(deviation, 3),
+            }
+
+        anomalies = []
+        for field in ("speed", "battery"):
+            field_rows = [row for row in rows if row.get(field) is not None]
+            values = [float(row[field]) for row in field_rows]
+            if len(values) < 3:
+                continue
+            mean = statistics.fmean(values)
+            deviation = statistics.pstdev(values)
+            if deviation == 0:
+                continue
+            for row, value in zip(field_rows, values):
+                if abs((value - mean) / deviation) >= 2.5:
+                    anomalies.append({
+                        "ambulance_id": row.get("ambulance_id"),
+                        "field": field,
+                        "value": value,
+                        "recorded_at": row.get("recorded_at"),
+                        "source": row.get("source"),
+                    })
+
+        sources = Counter(row.get("source", "unknown") for row in rows)
+        return jsonify({
+            "count": len(rows),
+            "sources": dict(sources),
+            "speed": stats("speed"),
+            "battery": stats("battery"),
+            "anomalies": anomalies[:100],
+        })
+    except Exception:
+        current_app.logger.exception("Failed to calculate sensor analytics")
+        return jsonify({"error": "Unable to calculate sensor analytics."}), 502

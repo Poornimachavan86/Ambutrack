@@ -38,6 +38,7 @@ npm run dev
 - `POST /api/auth/register`
 - `GET /api/auth/me`
 - `GET /api/ambulances`
+- `GET /api/events/telemetry` (Server-Sent Events)
 - `POST /api/telemetry`
 - `GET /api/telemetry/recent`
 - `GET|POST /api/emergencies`
@@ -46,6 +47,7 @@ npm run dev
 - `GET /api/hospital-responses`
 - `POST /api/hospitals/{id}/response`
 - `GET /api/analytics/summary`
+- `GET /api/analytics/sensors?source=wokwi&ambulance_id=AMB001`
 
 ## Wokwi
 

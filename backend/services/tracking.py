@@ -13,6 +13,9 @@ def normalize_telemetry(payload):
     longitude = _finite_number(payload.get("longitude", payload.get("lng")), "longitude")
     speed = _finite_number(payload.get("speed", 0), "speed")
     battery = _finite_number(payload.get("battery", 0), "battery")
+    source = str(payload.get("source", "physical")).strip().lower()
+    if source not in {"physical", "wokwi", "synthetic", "historical"}:
+        raise ValueError("source must be physical, wokwi, synthetic, or historical.")
 
     if not -90 <= latitude <= 90:
         raise ValueError("latitude must be between -90 and 90.")
@@ -29,6 +32,7 @@ def normalize_telemetry(payload):
         "longitude": longitude,
         "speed": speed,
         "battery": battery,
+        "source": source,
     }
 
 

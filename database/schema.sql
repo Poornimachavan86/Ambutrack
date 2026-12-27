@@ -52,6 +52,7 @@ create table if not exists public.ambulance_telemetry (
     lng double precision,
     speed double precision not null default 0,
     battery double precision not null default 0,
+    source text not null default 'physical',
     recorded_at timestamptz not null default now()
 );
 
@@ -62,6 +63,7 @@ alter table public.ambulance_telemetry
     add column if not exists lng double precision,
     add column if not exists speed double precision not null default 0,
     add column if not exists battery double precision not null default 0,
+    add column if not exists source text not null default 'physical',
     add column if not exists recorded_at timestamptz not null default now();
 
 create index if not exists ambulance_telemetry_recent_idx
@@ -235,7 +237,8 @@ create or replace function public.record_ambulance_telemetry(
     p_latitude double precision,
     p_longitude double precision,
     p_speed double precision,
-    p_battery double precision
+    p_battery double precision,
+    p_source text default 'physical'
 )
 returns jsonb
 language plpgsql
@@ -263,11 +266,13 @@ begin
     returning * into v_ambulance;
 
     insert into public.ambulance_telemetry (
-        ambulance_id, latitude, longitude, lat, lng, speed, battery, recorded_at
+        ambulance_id, latitude, longitude, lat, lng, speed, battery, source, recorded_at
     )
     values (
         p_ambulance_id, p_latitude, p_longitude, p_latitude, p_longitude,
-        p_speed, p_battery, now()
+        p_speed, p_battery,
+        case when p_source in ('physical', 'wokwi', 'synthetic', 'historical') then p_source else 'physical' end,
+        now()
     )
     returning * into v_telemetry;
 
@@ -483,7 +488,7 @@ alter table public.emergencies enable row level security;
 alter table public.journey_events enable row level security;
 alter table public.hospital_responses enable row level security;
 
-revoke all on function public.record_ambulance_telemetry(text, double precision, double precision, double precision, double precision) from public, anon, authenticated;
+revoke all on function public.record_ambulance_telemetry(text, double precision, double precision, double precision, double precision, text) from public, anon, authenticated;
 revoke all on function public.create_emergency_and_dispatch(
     double precision,
     double precision,
@@ -494,7 +499,7 @@ revoke all on function public.create_emergency_and_dispatch(
     integer
 ) from public, anon, authenticated;
 revoke all on function public.advance_emergency(bigint, text, text) from public, anon, authenticated;
-grant execute on function public.record_ambulance_telemetry(text, double precision, double precision, double precision, double precision) to service_role;
+grant execute on function public.record_ambulance_telemetry(text, double precision, double precision, double precision, double precision, text) to service_role;
 grant execute on function public.create_emergency_and_dispatch(
     double precision,
     double precision,

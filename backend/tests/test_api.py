@@ -156,6 +156,7 @@ class TelemetryValidationTests(unittest.TestCase):
                 "lng": 78.4867,
                 "speed": 32.5,
                 "battery": 94,
+                "source": "wokwi",
             },
             headers={"X-MediRoute-Key": os.getenv("MEDIROUTE_TELEMETRY_KEY")},
         )
@@ -164,6 +165,7 @@ class TelemetryValidationTests(unittest.TestCase):
         self.assertEqual(response.get_json()["telemetry"], saved["telemetry"])
         self.assertEqual(client.calls[0][0], "record_ambulance_telemetry")
         self.assertEqual(client.calls[0][1]["p_ambulance_id"], "AMB001")
+        self.assertEqual(client.calls[0][1]["p_source"], "wokwi")
 
 
 if __name__ == "__main__":

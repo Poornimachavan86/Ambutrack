@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 import os
+import time
+import json
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, Response, stream_with_context
 
 from services.tracking import normalize_telemetry, parse_rpc_result
 
@@ -62,6 +64,32 @@ def recent_telemetry():
         return jsonify({"error": "Unable to retrieve telemetry."}), 502
 
 
+@ambulance_api.get("/events/telemetry")
+def telemetry_events():
+    def stream():
+        while True:
+            try:
+                result = (
+                    _db()
+                    .table("ambulance_telemetry")
+                    .select("*")
+                    .order("recorded_at", desc=True)
+                    .limit(100)
+                    .execute()
+                )
+                yield "event: telemetry\n"
+                yield f"data: {json.dumps(result.data, default=str)}\n\n"
+            except Exception:
+                yield "event: error\n"
+                yield 'data: {"error":"Unable to read telemetry."}\n\n'
+            time.sleep(5)
+
+    return Response(
+        stream_with_context(stream()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
 @ambulance_api.post("/telemetry")
 def receive_telemetry():
     telemetry_key = os.getenv("MEDIROUTE_TELEMETRY_KEY")
@@ -85,6 +113,7 @@ def receive_telemetry():
                 "p_longitude": telemetry["longitude"],
                 "p_speed": telemetry["speed"],
                 "p_battery": telemetry["battery"],
+                "p_source": telemetry["source"],
             },
         ).execute()
         record = parse_rpc_result(result.data)

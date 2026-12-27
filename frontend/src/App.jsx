@@ -81,12 +81,19 @@ async function fetchDashboard(role) {
     getRows('/api/hospitals'),
     getRows('/api/hospital-responses'),
   ])
+  let sensorAnalytics = null
+  try {
+    sensorAnalytics = await getRows('/api/analytics/sensors')
+  } catch {
+    sensorAnalytics = null
+  }
   return {
     ambulances: fleet,
     emergencies: calls,
     hospitals: facilities,
     hospitalResponses: responses,
     summary: calculateSummary(calls, fleet, responses),
+    sensorAnalytics,
   }
 }
 
@@ -153,6 +160,7 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
   const [hospitals, setHospitals] = useState([])
   const [hospitalResponses, setHospitalResponses] = useState([])
   const [summary, setSummary] = useState(null)
+  const [sensorAnalytics, setSensorAnalytics] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -168,6 +176,7 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
     setHospitals(dashboard.hospitals)
     setHospitalResponses(dashboard.hospitalResponses)
     setSummary(dashboard.summary)
+    setSensorAnalytics(dashboard.sensorAnalytics || null)
     setLastUpdated(new Date())
   }, [])
 
@@ -194,10 +203,17 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
       }
     }
     load()
-    const timer = window.setInterval(load, 5000)
+    const apiBase = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '')
+    const events = new EventSource(`${apiBase}/api/events/telemetry`)
+    const refreshFromStream = () => {
+      if (mounted) load()
+    }
+    events.addEventListener('telemetry', refreshFromStream)
+    const timer = window.setInterval(load, 30000)
     return () => {
       mounted = false
       window.clearInterval(timer)
+      events.close()
     }
   }, [applyDashboard, role])
 
@@ -415,7 +431,7 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
               onRespond={respondToCall}
             />
           )}
-          {page === 'analytics' && <AnalyticsPage summary={summary} />}
+          {page === 'analytics' && <AnalyticsPage summary={summary} sensorAnalytics={sensorAnalytics} />}
 
           <footer className="footer">
             <span>MediRoute operations platform</span>
@@ -610,7 +626,7 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
   )
 }
 
-function AnalyticsPage({ summary }) {
+function AnalyticsPage({ summary, sensorAnalytics }) {
   const daily = summary?.daily || []
   const statuses = Object.entries(summary?.emergency_statuses || {}).map(([status, count]) => ({ status: prettyStatus(status), count }))
   return (
@@ -622,6 +638,14 @@ function AnalyticsPage({ summary }) {
         <Metric label="Hospital accepts" value={summary?.accepted_hospital_responses ?? '—'} note="Recorded responses" tone="blue" />
         <Metric label="Hospital declines" value={summary?.rejected_hospital_responses ?? '—'} note="Recorded responses" tone="purple" />
       </section>
+      {sensorAnalytics && (
+        <section className="stats-grid">
+          <Metric label="Sensor readings" value={sensorAnalytics.count ?? 0} note="Stored telemetry records" tone="blue" />
+          <Metric label="Mean speed" value={sensorAnalytics.speed?.mean == null ? '—' : `${sensorAnalytics.speed.mean}`} note="Recorded units" tone="orange" />
+          <Metric label="Mean battery" value={sensorAnalytics.battery?.mean == null ? '—' : `${sensorAnalytics.battery.mean}%`} note="Recorded units" tone="green" />
+          <Metric label="Anomalies" value={sensorAnalytics.anomalies?.length ?? 0} note="Z-score threshold ≥ 2.5" tone="purple" />
+        </section>
+      )}
       <section className="chart-grid">
         <Suspense fallback={<div className="panel chart-card">Loading charts…</div>}>
           <AnalyticsCharts daily={daily} statuses={statuses} />
