@@ -1,29 +1,57 @@
-# MediRoute
+# MediRoute — Enhanced Project
 
-MediRoute is an operations platform for fleet telemetry, emergency dispatch, journey status, hospital coordination, and response analytics.
+MediRoute is an emergency fleet operations and IoT time-series analytics application.
 
-Telemetry source values must distinguish:
+## What is included
 
-- `physical`: readings from identified physical hardware.
-- `wokwi`: readings from Wokwi simulation.
-- `synthetic`: explicitly generated test or analytics data.
-- `historical`: stored readings viewed from history.
+- React 19 + Vite frontend with role-based patient, admin, driver and hospital views.
+- Flask API with Supabase/PostgreSQL persistence.
+- Ambulance fleet and emergency dispatch workflows.
+- Distance and ETA estimates calculated during nearest-available ambulance selection.
+- Telemetry ingestion, recent-history queries, SSE event stream and analytics.
+- Synthetic time-series generator that persists rows with `source=synthetic` and exports a JSON copy.
+- Statistical outlier flags for speed and battery readings.
+- Wokwi ESP32 + DHT22 + potentiometer + status LED firmware and Node-RED MQTT flow.
+- Refreshed responsive UI with restrained teal/ink palette, glass-like surfaces and GSAP entrance motion.
 
-Synthetic and Wokwi readings must never be represented as physical-device readings.
+## Important data labels
 
-## Local setup
+`physical`, `wokwi`, `synthetic`, and `historical` are separate provenance values. Synthetic and Wokwi readings are simulations, not physical ambulance readings. ETA is an estimate based on available coordinates and the configured speed assumption; it is not a guaranteed arrival time or live traffic prediction.
 
-1. Configure `backend/.env` using `backend/.env.example` as the variable-name reference.
-2. Run the database schema/migrations in the configured PostgreSQL/Supabase project.
-3. Start the Flask API.
-4. Start the React/Vite frontend.
+## Setup
+
+### 1. Database
+
+Create a Supabase project or PostgreSQL-compatible Supabase database. Run the SQL files in this order:
+
+1. `database/schema.sql`
+2. `frontend/migrations/20261227091822_create_medi_route_schema.sql`
+
+Use the same database project for the backend.
+
+### 2. Backend
+
+Copy `backend/.env.example` to `backend/.env` and fill in your own values:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never put this in frontend variables)
+- `CORS_ORIGINS`
+- `PORT`
+- `MEDIROUTE_TELEMETRY_KEY`
+
+Then:
 
 ```powershell
 cd backend
-.venv\Scripts\activate
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python app.py
 ```
+
+The API defaults to `http://127.0.0.1:5000`.
+
+### 3. Frontend
 
 ```powershell
 cd frontend
@@ -31,60 +59,35 @@ npm install
 npm run dev
 ```
 
-## API
+If the API runs elsewhere, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL`.
 
-- `GET /health`
-- `POST /api/auth/login`
-- `POST /api/auth/register`
-- `GET /api/auth/me`
-- `GET /api/ambulances`
-- `GET /api/events/telemetry` (Server-Sent Events)
-- `POST /api/telemetry`
-- `GET /api/telemetry/recent`
-- `GET|POST /api/emergencies`
-- `POST /api/emergencies/{id}/status`
-- `GET /api/hospitals`
-- `GET /api/hospital-responses`
-- `POST /api/hospitals/{id}/response`
-- `GET /api/analytics/summary`
-- `GET /api/analytics/sensors?source=wokwi&ambulance_id=AMB001`
-- `GET /api/analytics/sensors/export`
-- `POST /api/analytics/synthetic` (generate a labeled dataset; set `persist: true` to store it through the telemetry RPC)
+### 4. IoT simulation (optional)
 
-## Wokwi
+Open `iot/wokwi/diagram.json` and `iot/wokwi/sketch.ino` in Wokwi. The ESP32 publishes readings to the MQTT topics documented in the Node-RED flow. Configure the Node-RED environment locally using `iot/node-red/.env.example`; do not commit `.env` files.
 
-Open `iot/wokwi/diagram.json` and `iot/wokwi/sketch.ino` in Wokwi. The configured ESP32 uses:
+## Analytics workflow
 
-- DHT22 temperature/humidity sensor
-- Potentiometer analog input
-- Status LED
-- HiveMQ MQTT public broker for simulation transport
-
-Wokwi firmware payloads must retain `source: "wokwi"` and be sent only through configured ingestion infrastructure.
-
-## Live analytics and estimates
-
-- The admin dashboard listens to the telemetry Server-Sent Events stream and refreshes the operational views as new readings arrive; it also performs a 30-second fallback refresh.
-- The analytics page plots stored time-series measurements, reports speed/battery summary statistics, and lists statistical outliers (absolute z-score at least 2.5).
-- **Generate & ingest synthetic series** creates 96 explicitly labeled synthetic observations and inserts them into the telemetry history table only (without updating the live ambulance registry or dispatch eligibility). They appear in the charts with `source: synthetic`; they are not physical-device measurements. The JSON response is also downloaded for offline inspection.
-- Dispatch distance is calculated with the Haversine formula. ETA uses a road-routing estimate when the OSRM routing service responds; otherwise it falls back to the ambulance's reported speed with a conservative minimum speed. Both values are estimates, not guaranteed arrival times.
-- Driver journey statuses are advanced only by the driver's explicit action; no timer automatically changes a real journey.
-
-## Security
-
-- Do not commit `.env` or credentials. The supplied archive contained local environment/secret files; those are intentionally excluded from the cleaned project package. If any included token/password was ever used, rotate it before deployment.
-- Keep server/service keys on the server.
-- Validate all request payloads.
-- Apply authentication and role authorization to protected operations.
-- Use secure, approved MQTT transport before operational deployment.
-- Never use this application as a substitute for emergency services.
+- Admin analytics reads stored telemetry from `ambulance_telemetry`.
+- Use **Generate synthetic JSON** to create a reproducible synthetic dataset. The API persists the readings with `source=synthetic` and the browser downloads a JSON copy.
+- The telemetry charts update through the SSE stream and periodic dashboard refresh.
+- Outlier flags use a population Z-score threshold of 2.5. They are review prompts, not medical or mechanical diagnoses.
+- Use **Export telemetry CSV** to export stored telemetry.
 
 ## Validation
 
 ```powershell
 cd backend
-.venv\Scripts\python.exe -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 
 cd ../frontend
 npm run build
+npm run lint
 ```
+
+## Security and operational limitations
+
+- `.env`, credentials, local virtual environments, `node_modules`, build output and local secret files are intentionally excluded from this clean ZIP.
+- Never expose the Supabase service-role key in frontend code.
+- Use TLS and an authenticated private MQTT broker before connecting physical devices.
+- Public MQTT brokers are suitable only for controlled simulation, not production emergency dispatch.
+- Do not use this academic project as a substitute for emergency services.

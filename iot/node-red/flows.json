@@ -323,7 +323,8 @@
         "y": 360,
         "wires": [
             [
-                "b793eabb9794209b"
+                "b793eabb9794209b",
+                "fe873c8fa05af417"
             ]
         ]
     },
@@ -345,6 +346,50 @@
         "headers": [],
         "x": 610,
         "y": 380,
+        "wires": [
+            [
+                "5e35eb9ff6049777"
+            ]
+        ]
+    },
+    {
+        "id": "fe873c8fa05af417",
+        "type": "function",
+        "z": "15fd7208a06c2f37",
+        "name": "Prepare ThingsBoard Data",
+        "func": "const data = msg.payload || {};\nconst ambulanceId = data.ambulance_id;\nconst token = env.get(\"THINGSBOARD_TOKEN_\" + ambulanceId);\nif (!ambulanceId || !token) {\n    node.error(\"Missing ThingsBoard token for \" + ambulanceId, msg);\n    return null;\n}\nconst latitude = Number(data.latitude ?? data.lat);\nconst longitude = Number(data.longitude ?? data.lng);\nif (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {\n    node.error(\"Invalid ThingsBoard GPS coordinates\", msg);\n    return null;\n}\nmsg.method = \"POST\";\nmsg.url = \"https://thingsboard.cloud/api/v1/\" + encodeURIComponent(token) + \"/telemetry\";\nmsg.headers = { \"Content-Type\": \"application/json\" };\nmsg.payload = {\n    latitude,\n    longitude,\n    speed: Number(data.speed || 0),\n    battery: Number(data.battery || 0)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 620,
+        "y": 460,
+        "wires": [
+            [
+                "mediroute-thingsboard-http"
+            ]
+        ]
+    },
+    {
+        "id": "mediroute-thingsboard-http",
+        "type": "http request",
+        "z": "15fd7208a06c2f37",
+        "name": "POST telemetry to ThingsBoard",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 880,
+        "y": 460,
         "wires": [
             [
                 "5e35eb9ff6049777"

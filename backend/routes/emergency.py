@@ -64,8 +64,8 @@ def emergencies():
     if len(description) > 500:
         return jsonify({"error": "description must be at most 500 characters."}), 400
 
-    if g.auth_user["role"] != "patient":
-        return jsonify({"error": "Only patient accounts can create emergency requests."}), 403
+    if g.auth_user["role"] not in {"patient", "admin"}:
+        return jsonify({"error": "This account cannot create emergency requests."}), 403, 403
 
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()

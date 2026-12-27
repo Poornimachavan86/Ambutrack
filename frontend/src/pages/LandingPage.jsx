@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
+import heroImage from '../assets/hero.png'
 
 function LandingPage() {
   const pageRef = useRef(null)
@@ -47,7 +48,7 @@ function LandingPage() {
           <Link to="/admin/login">Admin login</Link>
         </div>
       </nav>
-      <section className="landing-hero">
+      <section className="landing-hero" style={{ '--hero-image': `url(${heroImage})` }}>
         <div className="landing-copy">
           <span className="eyebrow" data-hero-reveal>IOT TIME-SERIES ANALYTICS</span>
           <h1 data-hero-reveal>Observe every signal.<br /><em>Understand every trend.</em></h1>

@@ -14,11 +14,3 @@ frontend/dist/
 frontend/.vite/
 .secrets/
 frontend/.secrets/
-
-**/.env
-!**/.env.example
-**/.secrets/
-**/node_modules/
-**/.venv/
-**/dist/
-**/__pycache__/

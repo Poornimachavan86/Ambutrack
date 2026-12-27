@@ -39,6 +39,10 @@ class FakeQuery:
     def execute(self):
         return SimpleNamespace(data=self.data)
 
+    def insert(self, data):
+        self.data = data
+        return self
+
 
 class FakeAuth:
     def __init__(self, role="patient", ambulance_id="AMB001", hospital_id=2):
@@ -175,7 +179,7 @@ class TelemetryValidationTests(unittest.TestCase):
             headers={"Authorization": "Bearer test-token"},
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 201)
         payload = response.get_json()
         self.assertEqual(payload["count"], 24)
         self.assertTrue(all(row["source"] == "synthetic" for row in payload["rows"]))
