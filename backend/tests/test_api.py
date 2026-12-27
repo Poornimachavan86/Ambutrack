@@ -50,7 +50,7 @@ class FakeAuth:
         return SimpleNamespace(
             user=SimpleNamespace(
                 id="11111111-1111-1111-1111-111111111111",
-                email=f"{self.role}@mediroute.demo",
+                email=f"{self.role}@mediroute.test",
                 user_metadata={
                     "role": self.role,
                     "ambulance_id": self.ambulance_id,

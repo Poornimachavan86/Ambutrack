@@ -9,7 +9,6 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/demo" element={<DashboardApp />} />
       <Route path="/login" element={<AuthPage role="patient" />} />
       <Route path="/register" element={<AuthPage role="patient" mode="register" />} />
       <Route path="/admin/login" element={<AuthPage role="admin" />} />

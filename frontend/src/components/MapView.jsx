@@ -43,7 +43,7 @@ function MapView({ ambulances }) {
       {!valid.length && (
         <div className="map-empty">
           <b>Waiting for live units</b>
-          <span>Hyderabad demo map</span>
+          <span>Operations map</span>
         </div>
       )}
     </div>

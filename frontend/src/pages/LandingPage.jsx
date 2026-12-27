@@ -61,8 +61,8 @@ function LandingPage() {
             <Link className="button landing-secondary" to="/admin/login">Open control room</Link>
           </div>
           <div className="landing-proof" data-hero-reveal>
-            <span><b>25+</b> fleet units</span>
-            <span><b>Live</b> GPS telemetry</span>
+            <span><b>Source</b> labeled telemetry</span>
+            <span><b>Historical</b> stored readings</span>
             <span><b>Role</b> protected access</span>
           </div>
         </div>
@@ -82,9 +82,9 @@ function LandingPage() {
               <b className="preview-ambulance">+</b>
             </div>
             <div className="preview-metrics">
-              <span><small>Nearest unit</small><b>AMB001</b></span>
-              <span><small>Route ETA</small><b>4 min</b></span>
-              <span><small>Status</small><b>En route</b></span>
+              <span><small>Telemetry</small><b>Awaiting source</b></span>
+              <span><small>History</small><b>Stored</b></span>
+              <span><small>Status</small><b>No live claim</b></span>
             </div>
           </div>
         </div>

@@ -3,8 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { login, register } from '../services/auth'
 
-const DEMO_PASSWORD = 'MediRouteDemo!2026'
-
 function AuthPage({ role = 'patient', mode = 'login' }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -34,11 +32,6 @@ function AuthPage({ role = 'patient', mode = 'login' }) {
     }
   }
 
-  function useDemoAccount() {
-    setEmail(`${role}@mediroute.demo`)
-    setPassword(DEMO_PASSWORD)
-  }
-
   const loginPath = role === 'patient' ? '/login' : `/${role}/login`
 
   return (
@@ -48,11 +41,11 @@ function AuthPage({ role = 'patient', mode = 'login' }) {
           <span>M</span>
           <b>MediRoute</b>
         </Link>
-        <span className="eyebrow">{role.toUpperCase()} ACCESS · DEMO</span>
+        <span className="eyebrow">{role.toUpperCase()} ACCESS</span>
         <h1>{mode === 'register' ? 'Create patient account' : `${role} sign in`}</h1>
         <p>
           {mode === 'register'
-            ? 'Register for the simulated patient dashboard.'
+            ? 'Create an account for patient access.'
             : 'Use your account to open the role-specific dashboard.'}
         </p>
         <form onSubmit={submit}>
@@ -82,18 +75,13 @@ function AuthPage({ role = 'patient', mode = 'login' }) {
             {busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}
           </button>
         </form>
-        {mode === 'login' && (
-          <button className="demo-account-button" onClick={useDemoAccount} type="button">
-            Fill demo {role} account
-          </button>
-        )}
         <div className="auth-links">
           {mode === 'register' ? (
             <Link to={loginPath}>Already have an account? Sign in</Link>
           ) : (
             role === 'patient' && <Link to="/register">Create patient account</Link>
           )}
-          <Link to="/">Back to demo dashboard</Link>
+          <Link to="/">Back to home</Link>
         </div>
       </section>
     </main>

@@ -145,7 +145,7 @@ function backendError(requestError) {
   return requestError?.response?.data?.error || requestError?.message || 'The backend is unavailable.'
 }
 
-function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
+function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
   const navigate = useNavigate()
   const [page, setPage] = useState(initialPage)
   const [ambulances, setAmbulances] = useState([])
@@ -280,7 +280,7 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
 
   async function respondToCall(item, response, readiness = 'pending') {
     if (!currentHospital) {
-      setError('Apply the Supabase migration to load demo hospitals.')
+      setError('Apply the database migration to load hospitals.')
       return
     }
     setBusy(true)
@@ -344,8 +344,8 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="simulation"><i /> <span><b>Simulation mode</b><small>Wokwi telemetry demo</small></span></div>
-          <div className="user-chip"><span>MC</span><div><b>Control room</b><small>Local demo workspace</small></div></div>
+          <div className="simulation"><i /> <span><b>Telemetry source</b><small>Physical / Wokwi / synthetic</small></span></div>
+          <div className="user-chip"><span>MR</span><div><b>Operations</b><small>Authenticated workspace</small></div></div>
           <button className="logout-button" onClick={signOut} type="button">
             Sign out
           </button>
@@ -418,7 +418,7 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
           {page === 'analytics' && <AnalyticsPage summary={summary} />}
 
           <footer className="footer">
-            <span>Demo only · Not for real emergency dispatch</span>
+            <span>MediRoute operations platform</span>
             <span>{lastUpdated ? `Updated ${displayTime(lastUpdated)}` : 'Waiting for backend'}</span>
           </footer>
         </div>
@@ -431,7 +431,7 @@ function Overview({ ambulances, emergencies, summary, onCreate, lastUpdated, rol
   return (
     <>
       <section className="welcome">
-        <div><span className="eyebrow">OPERATIONS CENTER · HYDERABAD DEMO</span><h2>Good evening, Control Room</h2><p>Monitor your response network and active requests.</p></div>
+        <div><span className="eyebrow">OPERATIONS CENTER</span><h2>Operations overview</h2><p>Monitor connected units and active requests.</p></div>
         {role !== 'admin' && (
           <button className="button button-danger" onClick={onCreate} type="button">
             ＋ Create emergency
@@ -523,17 +523,17 @@ function SosPage({
   return (
     <section className="sos-layout">
       <div className="sos-intro">
-        <span className="eyebrow">PUBLIC REQUEST · SIMULATION ONLY</span><h2>Request an ambulance</h2>
-        <p>Share a location so the nearest recently-online demo unit can be assigned.</p>
+        <span className="eyebrow">AMBULANCE REQUEST</span><h2>Request an ambulance</h2>
+        <p>Share a location so the dispatch system can evaluate available units.</p>
         <div className="sos-guide"><b>01 <span>Confirm the location</span></b><p>Use device GPS or enter coordinates.</p><b>02 <span>Send the request</span></b><p>The backend searches available units.</p><b>03 <span>Track the response</span></b><p>Dispatch updates appear on the dashboard.</p></div>
-        <div className="warning-note">This demo does not contact emergency services. Do not enter real patient information.</div>
+        <div className="warning-note">Use only approved operational data; this application is not a substitute for emergency services.</div>
       </div>
       <form className="panel sos-form" onSubmit={onSubmit}>
         <div className="panel-heading"><div><span className="eyebrow">NEW REQUEST</span><h3>Incident details</h3></div><span className="sos-mark">SOS</span></div>
         <label>Latitude<input max="90" min="-90" onChange={(event) => setCoords({ ...coords, latitude: event.target.value })} required step="any" type="number" value={coords.latitude} /></label>
         <label>Longitude<input max="180" min="-180" onChange={(event) => setCoords({ ...coords, longitude: event.target.value })} required step="any" type="number" value={coords.longitude} /></label>
         <button className="button button-quiet" onClick={onLocate} type="button">◎ Use my current location</button>
-        <label>Notes for dispatch <small>Optional</small><textarea maxLength="500" onChange={(event) => setDescription(event.target.value)} placeholder="Briefly describe the simulated request" rows="3" value={description} /></label>
+        <label>Notes for dispatch <small>Optional</small><textarea maxLength="500" onChange={(event) => setDescription(event.target.value)} placeholder="Briefly describe the request" rows="3" value={description} /></label>
         <button className="button button-danger wide-button" disabled={busy} type="submit">{busy ? 'Sending…' : 'Send emergency request'}</button>
       </form>
       {ownEmergency && (
@@ -556,7 +556,7 @@ function DriverPage({ calls, call, selectedId, setSelectedId, busy, onAdvance })
   const step = call && nextStatus[call.status]
   return (
     <>
-      <PageIntro eyebrow="DRIVER CONSOLE · DEMO MODE" title="Journey updates" text="Advance only the journey assigned to the selected ambulance." />
+      <PageIntro eyebrow="DRIVER CONSOLE" title="Journey updates" text="Advance only the journey assigned to the selected ambulance." />
       <section className="panel console-panel">
         {call ? (
           <>
@@ -567,7 +567,6 @@ function DriverPage({ calls, call, selectedId, setSelectedId, busy, onAdvance })
           </>
         ) : <Empty title="No assigned journeys" text="An SOS request assigned to an available ambulance will appear here." />}
       </section>
-      <DemoWarning />
     </>
   )
 }
@@ -584,8 +583,8 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
   const filtered = filter === 'all' ? incoming : incoming.filter((item) => item.status === filter)
   return (
     <>
-      <PageIntro eyebrow="HOSPITAL DESK · SIMULATED FACILITIES" title="Incoming patients" text="Sample hospital locations only; availability is not real-time." />
-      <label className="field-label hospital-picker">Demo facility<select onChange={(event) => setHospital(event.target.value)} value={selectedHospital}>{hospitals.map((item) => <option key={item.id} value={item.id}>{item.name} · simulated</option>)}</select></label>
+      <PageIntro eyebrow="HOSPITAL DESK" title="Incoming patients" text="Review incoming requests and hospital response status." />
+      <label className="field-label hospital-picker">Facility<select onChange={(event) => setHospital(event.target.value)} value={selectedHospital}>{hospitals.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <div className="filter-bar">{['all', 'dispatched', 'reached_incident', 'patient_picked_up'].map((item) => <button className={filter === item ? 'selected' : ''} key={item} onClick={() => setFilter(item)} type="button">{item === 'all' ? 'All incoming' : prettyStatus(item)}</button>)}</div>
       <div className="hospital-grid">{filtered.map((item) => {
         const response = responses.find((entry) => entry.emergency_id === item.id && String(entry.hospital_id) === selectedHospital)
@@ -606,8 +605,7 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
           </div>
         </article>
       })}</div>
-      {!filtered.length && <Empty title="No incoming requests" text="Dispatched demo emergencies will appear here." />}
-      <DemoWarning />
+      {!filtered.length && <Empty title="No incoming requests" text="Dispatched emergencies will appear here." />}
     </>
   )
 }
@@ -629,17 +627,12 @@ function AnalyticsPage({ summary }) {
           <AnalyticsCharts daily={daily} statuses={statuses} />
         </Suspense>
       </section>
-      <DemoWarning />
     </>
   )
 }
 
 function PageIntro({ eyebrow, title, text }) {
-  return <section className="page-intro"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2><p>{text}</p></div><span className="live-tag"><i /> DEMO</span></section>
-}
-
-function DemoWarning() {
-  return <p className="demo-warning">Demo controls are not authenticated. Add Supabase Auth and role checks before any real-world use.</p>
+  return <section className="page-intro"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2><p>{text}</p></div></section>
 }
 
 function Empty({ title, text }) {

@@ -197,17 +197,17 @@ alter table public.hospital_responses
     add column if not exists updated_at timestamptz not null default now();
 
 insert into public.hospitals (name, latitude, longitude, facilities, is_simulated)
-select demo.name, demo.latitude, demo.longitude, demo.facilities, true
+select seed.name, seed.latitude, seed.longitude, seed.facilities, true
 from (
     values
-        ('Demo City Hospital North', 17.4401, 78.3489, array['Emergency', 'Trauma']),
-        ('Demo City Hospital Central', 17.3850, 78.4867, array['Emergency', 'Imaging']),
-        ('Demo City Hospital South', 17.3297, 78.5511, array['Emergency', 'ICU'])
-) as demo(name, latitude, longitude, facilities)
+        ('North Regional Hospital', 17.4401, 78.3489, array['Emergency', 'Trauma']),
+        ('Central Regional Hospital', 17.3850, 78.4867, array['Emergency', 'Imaging']),
+        ('South Regional Hospital', 17.3297, 78.5511, array['Emergency', 'ICU'])
+) as seed(name, latitude, longitude, facilities)
 where not exists (
     select 1
       from public.hospitals h
-     where h.name = demo.name
+     where h.name = seed.name
 );
 
 insert into public.ambulances (

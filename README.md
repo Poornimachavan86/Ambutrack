@@ -1,20 +1,22 @@
 # MediRoute
 
-MediRoute is a local college-demo application for ambulance telemetry, nearest-unit dispatch, journey status updates, hospital responses, and response analytics. Wokwi coordinates and the sample hospital locations are simulated; this project is not for real emergency dispatch.
+MediRoute is an operations platform for fleet telemetry, emergency dispatch, journey status, hospital coordination, and response analytics.
 
-## 1. Configure Supabase
+Telemetry source values must distinguish:
 
-Keep the service-role key only in `backend/.env`. Set:
+- `physical`: readings from identified physical hardware.
+- `wokwi`: readings from Wokwi simulation.
+- `synthetic`: explicitly generated test or analytics data.
+- `historical`: stored readings viewed from history.
 
-```text
-SUPABASE_URL=your-project-url
-SUPABASE_SERVICE_ROLE_KEY=your-server-side-secret
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-```
+Synthetic and Wokwi readings must never be represented as physical-device readings.
 
-In the Supabase SQL editor, run [`database/schema.sql`](./database/schema.sql). The migration adds the tables and RPC functions used by Flask, and seeds clearly labelled simulated hospitals. It does not delete existing telemetry rows.
+## Local setup
 
-## 2. Start Flask
+1. Configure `backend/.env` using `backend/.env.example` as the variable-name reference.
+2. Run the database schema/migrations in the configured PostgreSQL/Supabase project.
+3. Start the Flask API.
+4. Start the React/Vite frontend.
 
 ```powershell
 cd backend
@@ -23,38 +25,54 @@ pip install -r requirements.txt
 python app.py
 ```
 
-The API listens on `http://127.0.0.1:5000`. Useful routes:
-
-- `GET /health`
-- `POST /api/telemetry`
-- `GET /api/ambulances`
-- `GET|POST /api/emergencies`
-- `POST /api/emergencies/{id}/status`
-- `GET /api/hospitals`
-- `POST /api/hospitals/{id}/response`
-- `GET /api/analytics/summary`
-
-## 3. Start the React dashboard
-
-In another terminal:
-
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the local Vite URL printed in the terminal. Set `VITE_API_URL` in `frontend/.env.local` only if Flask is hosted somewhere other than `http://127.0.0.1:5000`.
+## API
 
-## 4. Start telemetry
+- `GET /health`
+- `POST /api/auth/login`
+- `POST /api/auth/register`
+- `GET /api/auth/me`
+- `GET /api/ambulances`
+- `POST /api/telemetry`
+- `GET /api/telemetry/recent`
+- `GET|POST /api/emergencies`
+- `POST /api/emergencies/{id}/status`
+- `GET /api/hospitals`
+- `GET /api/hospital-responses`
+- `POST /api/hospitals/{id}/response`
+- `GET /api/analytics/summary`
 
-1. In Wokwi, add the `PubSubClient` library and use [`iot/wokwi/sketch.ino`](./iot/wokwi/sketch.ino).
-2. Start Node-RED and import [`iot/node-red/flows.json`](./iot/node-red/flows.json), then deploy it.
-3. Set `THINGSBOARD_TOKEN_AMB001`, `THINGSBOARD_TOKEN_AMB002`, and `THINGSBOARD_TOKEN_AMB003` in the Node-RED process environment for the devices you created. The flow selects the token from `ambulance_id`; tokens are intentionally not stored in the exported flow.
-4. Start the Wokwi simulation. Node-RED forwards messages to Flask and ThingsBoard.
+## Wokwi
 
-The sample uses the public, unencrypted HiveMQ broker and OpenStreetMap tiles. Only synthetic demo telemetry should be sent through this pipeline.
+Open `iot/wokwi/diagram.json` and `iot/wokwi/sketch.ino` in Wokwi. The configured ESP32 uses:
 
-## Demo limitations
+- DHT22 temperature/humidity sensor
+- Potentiometer analog input
+- Status LED
+- HiveMQ MQTT public broker for simulation transport
 
-The driver and hospital consoles are demonstration controls, not authenticated roles. The API uses the Supabase service-role key and must remain server-side. Before any real deployment, add Supabase Auth and per-role authorization, secure the MQTT transport, and replace simulated hospitals and GPS with verified operational data. Never use this project to request or coordinate real emergency care.
+Wokwi firmware payloads must retain `source: "wokwi"` and be sent only through configured ingestion infrastructure.
+
+## Security
+
+- Do not commit `.env` or credentials.
+- Keep server/service keys on the server.
+- Validate all request payloads.
+- Apply authentication and role authorization to protected operations.
+- Use secure, approved MQTT transport before operational deployment.
+- Never use this application as a substitute for emergency services.
+
+## Validation
+
+```powershell
+cd backend
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+cd ../frontend
+npm run build
+```
