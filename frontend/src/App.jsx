@@ -629,6 +629,43 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
 function AnalyticsPage({ summary, sensorAnalytics }) {
   const daily = summary?.daily || []
   const statuses = Object.entries(summary?.emergency_statuses || {}).map(([status, count]) => ({ status: prettyStatus(status), count }))
+  const [syntheticNotice, setSyntheticNotice] = useState('')
+
+  async function exportTelemetry() {
+    try {
+      const response = await api.get('/api/analytics/sensors/export', { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'sensor-telemetry.csv'
+      link.click()
+      URL.revokeObjectURL(url)
+      setSyntheticNotice('Telemetry CSV exported.')
+    } catch (requestError) {
+      setSyntheticNotice(requestError.response?.data?.error || 'Export failed.')
+    }
+  }
+
+  async function generateSynthetic() {
+    try {
+      const response = await api.post('/api/analytics/synthetic', {
+        count: 96,
+        seed: 'mediroute',
+        ambulance_id: 'SYNTH-001',
+      })
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'synthetic-iot-data.json'
+      link.click()
+      URL.revokeObjectURL(url)
+      setSyntheticNotice('Synthetic dataset generated and downloaded.')
+    } catch (requestError) {
+      setSyntheticNotice(requestError.response?.data?.error || 'Synthetic generation failed.')
+    }
+  }
+
   return (
     <>
       <PageIntro eyebrow="DATABASE-BACKED METRICS" title="Response analytics" text="Metrics are computed from records returned by the backend." />
@@ -646,9 +683,14 @@ function AnalyticsPage({ summary, sensorAnalytics }) {
           <Metric label="Anomalies" value={sensorAnalytics.anomalies?.length ?? 0} note="Z-score threshold ≥ 2.5" tone="purple" />
         </section>
       )}
+      <div className="button-row">
+        <button className="button button-primary" onClick={exportTelemetry} type="button">Export telemetry CSV</button>
+        <button className="button button-quiet" onClick={generateSynthetic} type="button">Generate synthetic JSON</button>
+      </div>
+      {syntheticNotice && <div className="notice success-notice" role="status">{syntheticNotice}</div>}
       <section className="chart-grid">
         <Suspense fallback={<div className="panel chart-card">Loading charts…</div>}>
-          <AnalyticsCharts daily={daily} statuses={statuses} />
+          <AnalyticsCharts daily={daily} statuses={statuses} series={sensorAnalytics?.series || []} />
         </Suspense>
       </section>
     </>

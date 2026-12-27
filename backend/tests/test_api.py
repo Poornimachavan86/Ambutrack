@@ -167,6 +167,19 @@ class TelemetryValidationTests(unittest.TestCase):
         self.assertEqual(client.calls[0][1]["p_ambulance_id"], "AMB001")
         self.assertEqual(client.calls[0][1]["p_source"], "wokwi")
 
+    def test_synthetic_dataset_is_explicitly_labeled(self):
+        client = FakeSupabase(role="admin")
+        response = create_app(client).test_client().post(
+            "/api/analytics/synthetic",
+            json={"count": 24, "seed": "mediroute-test", "ambulance_id": "SYNTH-001"},
+            headers={"Authorization": "Bearer test-token"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["count"], 24)
+        self.assertTrue(all(row["source"] == "synthetic" for row in payload["rows"]))
+
 
 if __name__ == "__main__":
     unittest.main()

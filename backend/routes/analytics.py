@@ -1,9 +1,12 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, Response
 import math
+import random
 import statistics
+from io import StringIO
+import csv
 
 from routes.auth import require_role
 
@@ -184,7 +187,84 @@ def sensor_analytics():
             "speed": stats("speed"),
             "battery": stats("battery"),
             "anomalies": anomalies[:100],
+            "series": [
+                {
+                    "recorded_at": row.get("recorded_at"),
+                    "speed": row.get("speed"),
+                    "battery": row.get("battery"),
+                    "source": row.get("source"),
+                    "ambulance_id": row.get("ambulance_id"),
+                }
+                for row in reversed(rows[:500])
+            ],
         })
     except Exception:
         current_app.logger.exception("Failed to calculate sensor analytics")
         return jsonify({"error": "Unable to calculate sensor analytics."}), 502
+
+
+@analytics_api.get("/analytics/sensors/export")
+@require_role("admin")
+def export_sensor_analytics():
+    source = request.args.get("source")
+    try:
+        query = (
+            _db()
+            .table("ambulance_telemetry")
+            .select("ambulance_id,recorded_at,speed,battery,source")
+            .order("recorded_at", desc=True)
+            .limit(2000)
+        )
+        if source:
+            query = query.eq("source", source)
+        rows = query.execute().data or []
+        output = StringIO()
+        writer = csv.DictWriter(
+            output,
+            fieldnames=["ambulance_id", "recorded_at", "speed", "battery", "source"],
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+        return Response(
+            output.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=sensor-telemetry.csv"},
+        )
+    except Exception:
+        current_app.logger.exception("Failed to export sensor analytics")
+        return jsonify({"error": "Unable to export sensor analytics."}), 502
+
+
+@analytics_api.post("/analytics/synthetic")
+@require_role("admin")
+def generate_synthetic_analytics():
+    payload = request.get_json(silent=True) or {}
+    try:
+        count = min(max(int(payload.get("count", 96)), 1), 1000)
+    except (TypeError, ValueError):
+        return jsonify({"error": "count must be an integer."}), 400
+    seed = payload.get("seed")
+    rng = random.Random(str(seed) if seed is not None else None)
+    ambulance_id = str(payload.get("ambulance_id", "SYNTH-001")).strip()[:80]
+    now = datetime.now(timezone.utc)
+    rows = []
+    battery = 92.0
+    for index in range(count):
+        timestamp = now - timedelta(minutes=5 * (count - index - 1))
+        speed = 32 + 7 * math.sin(index / 8) + rng.gauss(0, 2.2)
+        battery = max(15.0, battery - rng.uniform(0.01, 0.12))
+        if count >= 20 and index in {count // 3, count - 7}:
+            speed += 35
+            battery -= 18
+        rows.append({
+            "ambulance_id": ambulance_id,
+            "recorded_at": timestamp.isoformat(),
+            "speed": round(max(0, speed), 2),
+            "battery": round(max(0, battery), 2),
+            "source": "synthetic",
+        })
+    return jsonify({
+        "label": "Explicitly generated synthetic IoT measurements",
+        "count": len(rows),
+        "rows": rows,
+    })

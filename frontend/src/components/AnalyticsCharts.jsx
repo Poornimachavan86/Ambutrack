@@ -4,13 +4,15 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 
-function AnalyticsCharts({ daily, statuses }) {
+function AnalyticsCharts({ daily, statuses, series = [] }) {
   return (
     <>
       <article className="panel chart-card">
@@ -65,6 +67,28 @@ function AnalyticsCharts({ daily, statuses }) {
           </ResponsiveContainer>
         ) : (
           <EmptyChart title="No status data yet" text="Emergency status counts will appear here." />
+        )}
+      </article>
+      <article className="panel chart-card">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">STORED TELEMETRY</span>
+            <h3>Speed and battery history</h3>
+          </div>
+        </div>
+        {series.length ? (
+          <ResponsiveContainer height={260} width="100%">
+            <LineChart data={series}>
+              <CartesianGrid stroke="#e8eeec" strokeDasharray="4 4" vertical={false} />
+              <XAxis dataKey="recorded_at" tickFormatter={(value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} tickLine={false} axisLine={false} />
+              <YAxis tickLine={false} axisLine={false} />
+              <Tooltip labelFormatter={(value) => value ? new Date(value).toLocaleString() : ''} />
+              <Line dataKey="speed" name="Speed" stroke="#118078" strokeWidth={2} dot={false} type="monotone" />
+              <Line dataKey="battery" name="Battery" stroke="#d97706" strokeWidth={2} dot={false} type="monotone" />
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <EmptyChart title="No telemetry history" text="Stored telemetry readings will appear here." />
         )}
       </article>
     </>
