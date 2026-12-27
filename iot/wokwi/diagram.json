@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "author": "MediRoute",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": { "env": "micropython-20220618-v1.19.1" } },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -40, "left": 220, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": 90, "left": 220, "attrs": {} },
+    { "type": "wokwi-led", "id": "statusLed", "top": 180, "left": 220, "attrs": { "color": "green" } }
+  ],
+  "connections": [
+    [ "dht1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "dht1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "dht1:SDA", "esp:D15", "green", [ "v0" ] ],
+    [ "pot1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pot1:SIG", "esp:D34", "orange", [ "v0" ] ],
+    [ "statusLed:A", "esp:D2", "green", [ "v0" ] ],
+    [ "statusLed:C", "esp:GND.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

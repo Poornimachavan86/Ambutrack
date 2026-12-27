@@ -14,5 +14,3 @@ frontend/dist/
 frontend/.vite/
 .secrets/
 frontend/.secrets/
-amplify.local.json
-frontend/amplify.local.json

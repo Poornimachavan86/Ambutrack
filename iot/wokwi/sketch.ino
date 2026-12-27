@@ -1,5 +1,6 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <DHT.h>
 
 const char* WIFI_SSID = "Wokwi-GUEST";
 const char* WIFI_PASSWORD = "";
@@ -8,6 +9,10 @@ const int MQTT_PORT = 1883;
 
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
+#define DHT_PIN 15
+#define ANALOG_PIN 34
+#define STATUS_LED_PIN 2
+DHT dht(DHT_PIN, DHT22);
 
 struct Ambulance {
   const char* id;
@@ -67,6 +72,8 @@ void connectMQTT() {
 
 void setup() {
   Serial.begin(115200);
+  dht.begin();
+  pinMode(STATUS_LED_PIN, OUTPUT);
   randomSeed(micros());
   connectWiFi();
   mqtt.setServer(MQTT_SERVER, MQTT_PORT);
@@ -88,16 +95,20 @@ void loop() {
     unit.speed = 25.0 + random(0, 150) / 10.0;
     unit.battery = unit.battery <= 10 ? 95 : unit.battery - 1;
 
-    char message[240];
+    float temperature = dht.readTemperature();
+    float humidity = dht.readHumidity();
+    if (isnan(temperature)) temperature = 25.0;
+    if (isnan(humidity)) humidity = 50.0;
+    int analogValue = analogRead(ANALOG_PIN);
+    digitalWrite(STATUS_LED_PIN, mqtt.connected() ? HIGH : LOW);
+
+    char message[320];
     snprintf(
       message,
       sizeof(message),
-      "{\"ambulance_id\":\"%s\",\"latitude\":%.6f,\"longitude\":%.6f,\"speed\":%.1f,\"battery\":%d}",
-      unit.id,
-      unit.latitude,
-      unit.longitude,
-      unit.speed,
-      unit.battery
+      "{\"ambulance_id\":\"%s\",\"latitude\":%.6f,\"longitude\":%.6f,\"speed\":%.1f,\"battery\":%d,\"temperature\":%.1f,\"humidity\":%.1f,\"analog_input\":%d,\"source\":\"wokwi\"}",
+      unit.id, unit.latitude, unit.longitude, unit.speed, unit.battery,
+      temperature, humidity, analogValue
     );
 
     char topic[80];
