@@ -1,5 +1,5 @@
 {
-  "name": "MediRoute",
+  "name": "mediroute",
   "env": {
     "production": {},
     "preview": {}
@@ -11,7 +11,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "MediRoute",
+      "appName": "mediroute",
       "emailAndPassword": {
         "enabled": true
       }

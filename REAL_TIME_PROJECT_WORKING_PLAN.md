@@ -1,5 +1,30 @@
 # MediRoute Real-Time Project Working Plan
 
+## Approved cloud-provider update
+
+The production cloud provider for MediRoute is **AWS Amplify Gen 3**, not
+Supabase or a separate frontend/backend hosting stack.
+
+The deployment target is:
+
+- AWS Amplify Gen 3 hosting
+- Amplify managed PostgreSQL
+- Amplify managed auth
+- Amplify PostgREST-compatible Data API
+- AWS CLI `aws amplifygen3` deployment
+- GitHub repository deployment
+- GSAP for interface animation
+- Power BI for management reporting
+- Wokwi only for synthetic test traffic
+
+The project must not store credentials in the repository. `.env` files,
+database passwords, publishable keys used only as local values, AWS credentials,
+GitHub tokens, and Node-RED secrets must stay outside Git.
+
+AWS Amplify Gen 3 is the source of truth for the production database and auth.
+The Flask/Supabase implementation is a legacy local prototype and must not be
+presented as the production architecture.
+
 ## 1. Purpose of this document
 
 This document defines the required working plan for turning MediRoute from a

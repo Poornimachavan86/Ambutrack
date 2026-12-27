@@ -1,8 +1,42 @@
+import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import gsap from 'gsap'
 
 function LandingPage() {
+  const pageRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const context = gsap.context(() => {
+      gsap.from('[data-hero-reveal]', {
+        y: 26,
+        opacity: 0,
+        duration: 0.9,
+        stagger: 0.12,
+        ease: 'power3.out',
+      })
+      gsap.from('.preview-card', {
+        x: 42,
+        opacity: 0,
+        rotateY: -12,
+        duration: 1.1,
+        delay: 0.25,
+        ease: 'power3.out',
+      })
+      gsap.from('.landing-roles a', {
+        y: 24,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.08,
+        delay: 0.65,
+        ease: 'power2.out',
+      })
+    }, pageRef)
+
+    return () => context.revert()
+  }, [])
+
   return (
-    <main className="landing-page">
+    <main className="landing-page" ref={pageRef}>
       <nav className="landing-nav">
         <Link className="landing-brand" to="/">
           <span>M</span>
@@ -15,18 +49,18 @@ function LandingPage() {
       </nav>
       <section className="landing-hero">
         <div className="landing-copy">
-          <span className="eyebrow">SMART EMERGENCY RESPONSE · HYDERABAD DEMO</span>
-          <h1>Every second matters.<br /><em>We route the nearest help.</em></h1>
-          <p>
+          <span className="eyebrow" data-hero-reveal>SMART EMERGENCY RESPONSE · HYDERABAD</span>
+          <h1 data-hero-reveal>Every second matters.<br /><em>We route the nearest help.</em></h1>
+          <p data-hero-reveal>
             MediRoute connects emergency requests, live ambulance telemetry,
             automated dispatch, hospitals, and journey tracking in one secure
             operations network.
           </p>
-          <div className="landing-actions">
+          <div className="landing-actions" data-hero-reveal>
             <Link className="button button-danger" to="/login">Request emergency help</Link>
             <Link className="button landing-secondary" to="/admin/login">Open control room</Link>
           </div>
-          <div className="landing-proof">
+          <div className="landing-proof" data-hero-reveal>
             <span><b>25+</b> fleet units</span>
             <span><b>Live</b> GPS telemetry</span>
             <span><b>Role</b> protected access</span>

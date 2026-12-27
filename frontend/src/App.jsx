@@ -1,6 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import { useNavigate } from 'react-router-dom'
 import './App.css'
-import api from './services/api'
+import { backend } from './services/amplifyClient'
+import { clearAuth } from './services/auth'
 
 const MapView = lazy(() => import('./components/MapView.jsx'))
 const AnalyticsCharts = lazy(() => import('./components/AnalyticsCharts.jsx'))
@@ -29,11 +38,20 @@ const displayTime = (value) =>
     : '—'
 
 async function fetchDashboard(role) {
+  const queryRows = async (table, orderColumn) => {
+    let query = backend.from(table).select('*')
+    if (orderColumn) {
+      query = query.order(orderColumn, { ascending: false })
+    }
+    const { data, error } = await query
+    if (error) throw error
+    return data || []
+  }
+
   if (role === 'patient') {
-    const calls = await api.get('/api/emergencies')
     return {
       ambulances: [],
-      emergencies: calls.data,
+      emergencies: await queryRows('emergencies', 'created_at'),
       hospitals: [],
       hospitalResponses: [],
       summary: null,
@@ -41,10 +59,9 @@ async function fetchDashboard(role) {
   }
 
   if (role === 'driver') {
-    const calls = await api.get('/api/emergencies')
     return {
       ambulances: [],
-      emergencies: calls.data,
+      emergencies: await queryRows('emergencies', 'created_at'),
       hospitals: [],
       hospitalResponses: [],
       summary: null,
@@ -53,43 +70,91 @@ async function fetchDashboard(role) {
 
   if (role === 'hospital') {
     const [calls, facilities, responses] = await Promise.all([
-      api.get('/api/emergencies'),
-      api.get('/api/hospitals'),
-      api.get('/api/hospital-responses'),
+      queryRows('emergencies', 'created_at'),
+      queryRows('hospitals', 'name'),
+      queryRows('hospital_responses', 'updated_at'),
     ])
     return {
       ambulances: [],
-      emergencies: calls.data,
-      hospitals: facilities.data,
-      hospitalResponses: responses.data,
+      emergencies: calls,
+      hospitals: facilities,
+      hospitalResponses: responses,
       summary: null,
     }
   }
 
-  const [fleet, calls, facilities, responses, metrics] = await Promise.all([
-    api.get('/api/ambulances'),
-    api.get('/api/emergencies'),
-    api.get('/api/hospitals'),
-    api.get('/api/hospital-responses'),
-    api.get('/api/analytics/summary'),
+  const [fleet, calls, facilities, responses] = await Promise.all([
+    queryRows('ambulances', 'last_seen'),
+    queryRows('emergencies', 'created_at'),
+    queryRows('hospitals', 'name'),
+    queryRows('hospital_responses', 'updated_at'),
   ])
   return {
-    ambulances: fleet.data,
-    emergencies: calls.data,
-    hospitals: facilities.data,
-    hospitalResponses: responses.data,
-    summary: metrics.data,
+    ambulances: fleet,
+    emergencies: calls,
+    hospitals: facilities,
+    hospitalResponses: responses,
+    summary: calculateSummary(calls, fleet, responses),
+  }
+}
+
+function calculateSummary(emergencies, ambulances, responses) {
+  const statuses = emergencies.reduce((total, item) => {
+    total[item.status] = (total[item.status] || 0) + 1
+    return total
+  }, {})
+  const durations = emergencies
+    .filter((item) => item.created_at && item.dispatched_at)
+    .map(
+      (item) =>
+        (new Date(item.dispatched_at) - new Date(item.created_at)) / 1000,
+    )
+
+  const daily = []
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date()
+    date.setUTCDate(date.getUTCDate() - offset)
+    const day = date.toISOString().slice(0, 10)
+    daily.push({
+      date: day,
+      emergencies: emergencies.filter(
+        (item) => item.created_at?.slice(0, 10) === day,
+      ).length,
+    })
+  }
+
+  return {
+    total_emergencies: emergencies.length,
+    active_emergencies: emergencies.filter(
+      (item) => !['completed', 'cancelled'].includes(item.status),
+    ).length,
+    completed_emergencies: statuses.completed || 0,
+    available_ambulances: ambulances.filter(
+      (item) => item.status === 'available',
+    ).length,
+    assigned_ambulances: ambulances.filter(
+      (item) => item.status === 'assigned',
+    ).length,
+    accepted_hospital_responses: responses.filter(
+      (item) => item.response === 'accepted',
+    ).length,
+    rejected_hospital_responses: responses.filter(
+      (item) => item.response === 'rejected',
+    ).length,
+    average_dispatch_seconds: durations.length
+      ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length)
+      : null,
+    emergency_statuses: statuses,
+    daily,
   }
 }
 
 function backendError(requestError) {
-  return (
-    requestError.response?.data?.error ||
-    'Backend is unavailable. Start Flask and apply database/schema.sql in Supabase.'
-  )
+  return requestError?.message || 'The AWS Amplify backend is unavailable.'
 }
 
 function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
+  const navigate = useNavigate()
   const [page, setPage] = useState(initialPage)
   const [ambulances, setAmbulances] = useState([])
   const [emergencies, setEmergencies] = useState([])
@@ -159,12 +224,17 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
     setError('')
     setNotice('')
     try {
-      const { data } = await api.post('/api/emergencies', {
-        latitude: Number(coords.latitude),
-        longitude: Number(coords.longitude),
-        description: description.trim() || 'Emergency request',
+      const { data, error } = await backend.rpc('create_emergency_request', {
+        p_request_token: crypto.randomUUID(),
+        p_latitude: Number(coords.latitude),
+        p_longitude: Number(coords.longitude),
+        p_category: 'road_accident',
+        p_description: description.trim() || 'Emergency request',
+        p_phone: null,
+        p_patient_count: 1,
       })
-      const item = data.emergency || data
+      if (error) throw error
+      const item = data?.emergency || data
       setNotice(
         item.assigned_ambulance_id
           ? `Request #${item.id} dispatched to ${item.assigned_ambulance_id}.`
@@ -203,10 +273,12 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
     setBusy(true)
     setError('')
     try {
-      await api.post(`/api/emergencies/${item.id}/status`, {
-        ambulance_id: item.assigned_ambulance_id,
-        status: step[0],
+      const { error } = await backend.rpc('advance_emergency', {
+        p_emergency_id: item.id,
+        p_ambulance_id: item.assigned_ambulance_id,
+        p_new_status: step[0],
       })
+      if (error) throw error
       setNotice(`Journey #${item.id}: ${prettyStatus(step[0])}.`)
       await refresh()
     } catch (requestError) {
@@ -230,11 +302,25 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
     setBusy(true)
     setError('')
     try {
-      await api.post(`/api/hospitals/${currentHospital}/response`, {
-        emergency_id: item.id,
-        response,
-        readiness,
-      })
+      const { error } = await backend
+        .from('hospital_responses')
+        .upsert(
+          {
+            hospital_id: Number(currentHospital),
+            emergency_id: item.id,
+            response,
+            readiness,
+          },
+          { onConflict: 'hospital_id,emergency_id' },
+        )
+      if (error) throw error
+      if (response === 'accepted') {
+        const { error: updateError } = await backend
+          .from('emergencies')
+          .update({ hospital_id: Number(currentHospital) })
+          .eq('id', item.id)
+        if (updateError) throw updateError
+      }
       setNotice(`Hospital response recorded for request #${item.id}.`)
       await refresh()
     } catch (requestError) {
@@ -255,6 +341,12 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
           : role === 'admin'
             ? pages.filter(([id]) => id !== 'sos')
             : pages
+
+  function signOut() {
+    clearAuth()
+    backend.auth.signOut()
+    navigate('/')
+  }
 
   return (
     <div className="app-shell">
@@ -285,6 +377,9 @@ function DashboardApp({ initialPage = 'overview', role = 'demo' }) {
         <div className="sidebar-bottom">
           <div className="simulation"><i /> <span><b>Simulation mode</b><small>Wokwi telemetry demo</small></span></div>
           <div className="user-chip"><span>MC</span><div><b>Control room</b><small>Local demo workspace</small></div></div>
+          <button className="logout-button" onClick={signOut} type="button">
+            Sign out
+          </button>
         </div>
       </aside>
 
