@@ -131,7 +131,7 @@ def sensor_analytics():
         query = (
             _db()
             .table("ambulance_telemetry")
-            .select("ambulance_id,recorded_at,speed,battery,temperature,humidity,analog_input,source")
+            .select("ambulance_id,recorded_at,latitude,longitude,speed,battery,temperature,humidity,analog_input,source")
             .order("recorded_at", desc=True)
             .limit(2000)
         )
@@ -187,6 +187,17 @@ def sensor_analytics():
             "speed": stats("speed"),
             "battery": stats("battery"),
             "anomalies": anomalies[:100],
+            "threshold_alerts": [
+                {
+                    "ambulance_id": row.get("ambulance_id"),
+                    "type": "low_battery",
+                    "value": row.get("battery"),
+                    "recorded_at": row.get("recorded_at"),
+                    "source": row.get("source"),
+                }
+                for row in rows
+                if row.get("battery") is not None and float(row["battery"]) < 25
+            ][:100],
             "series": [
                 {
                     "recorded_at": row.get("recorded_at"),
@@ -195,6 +206,8 @@ def sensor_analytics():
                     "temperature": row.get("temperature"),
                     "humidity": row.get("humidity"),
                     "analog_input": row.get("analog_input"),
+                    "latitude": row.get("latitude"),
+                    "longitude": row.get("longitude"),
                     "source": row.get("source"),
                     "ambulance_id": row.get("ambulance_id"),
                 }
@@ -214,7 +227,7 @@ def export_sensor_analytics():
         query = (
             _db()
             .table("ambulance_telemetry")
-            .select("ambulance_id,recorded_at,speed,battery,temperature,humidity,analog_input,source")
+            .select("ambulance_id,recorded_at,latitude,longitude,speed,battery,temperature,humidity,analog_input,source")
             .order("recorded_at", desc=True)
             .limit(2000)
         )
@@ -224,7 +237,7 @@ def export_sensor_analytics():
         output = StringIO()
         writer = csv.DictWriter(
             output,
-            fieldnames=["ambulance_id", "recorded_at", "speed", "battery", "temperature", "humidity", "analog_input", "source"],
+            fieldnames=["ambulance_id", "recorded_at", "latitude", "longitude", "speed", "battery", "temperature", "humidity", "analog_input", "source"],
         )
         writer.writeheader()
         writer.writerows(rows)
@@ -252,6 +265,7 @@ def generate_synthetic_analytics():
     now = datetime.now(timezone.utc)
     rows = []
     battery = 92.0
+    persist = bool(payload.get("persist", False))
     for index in range(count):
         timestamp = now - timedelta(minutes=5 * (count - index - 1))
         speed = 32 + 7 * math.sin(index / 8) + rng.gauss(0, 2.2)
@@ -259,8 +273,14 @@ def generate_synthetic_analytics():
         if count >= 20 and index in {count // 3, count - 7}:
             speed += 35
             battery -= 18
+        # A small deterministic coordinate drift makes the generated route series
+        # usable in map/time-series views without presenting it as physical GPS.
+        latitude = 17.3850 + 0.012 * math.sin(index / 18)
+        longitude = 78.4867 + 0.014 * math.cos(index / 18)
         rows.append({
             "ambulance_id": ambulance_id,
+            "latitude": round(latitude, 6),
+            "longitude": round(longitude, 6),
             "recorded_at": timestamp.isoformat(),
             "speed": round(max(0, speed), 2),
             "battery": round(max(0, battery), 2),
@@ -269,8 +289,22 @@ def generate_synthetic_analytics():
             "analog_input": round(max(0, min(4095, 2100 + 900 * math.sin(index / 10) + rng.gauss(0, 80))), 2),
             "source": "synthetic",
         })
+
+    persisted = False
+    if persist:
+        try:
+            # Insert only into the telemetry history table. Do not call the live
+            # device RPC here: that RPC updates the fleet heartbeat/location and
+            # could make a synthetic unit eligible for real dispatch.
+            _db().table("ambulance_telemetry").insert(rows).execute()
+            persisted = True
+        except Exception:
+            current_app.logger.exception("Failed to persist generated synthetic telemetry")
+            return jsonify({"error": "Synthetic readings were generated but could not be stored. Check the telemetry RPC and database migration."}), 502
+
     return jsonify({
         "label": "Explicitly generated synthetic IoT measurements",
         "count": len(rows),
+        "persisted": persisted,
         "rows": rows,
     })

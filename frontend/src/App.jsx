@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
+import gsap from 'gsap'
 import './App.css'
 import api from './services/api'
 import { clearAuth } from './services/auth'
@@ -172,6 +173,13 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
   const [commandOpen, setCommandOpen] = useState(false)
 
   useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!reduceMotion) {
+      gsap.fromTo('.main-content .content > *', { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.48, stagger: 0.045, ease: 'power2.out', clearProps: 'all' })
+    }
+  }, [page])
+
+  useEffect(() => {
     const handleShortcut = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -300,12 +308,6 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
       setBusy(false)
     }
   }, [refresh])
-
-  useEffect(() => {
-    if (role !== 'driver' || !driverCall) return undefined
-    const timer = window.setTimeout(() => advanceJourney(driverCall), 12000)
-    return () => window.clearTimeout(timer)
-  }, [role, driverCall, advanceJourney])
 
   async function respondToCall(item, response, readiness = 'pending') {
     if (!currentHospital) {
@@ -466,7 +468,7 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
               onRespond={respondToCall}
             />
           )}
-          {page === 'analytics' && <AnalyticsPage summary={summary} sensorAnalytics={sensorAnalytics} />}
+          {page === 'analytics' && <AnalyticsPage summary={summary} sensorAnalytics={sensorAnalytics} onRefresh={refresh} />}
 
           <footer className="footer">
             <span>MediRoute operations platform</span>
@@ -489,6 +491,7 @@ function Overview({ ambulances, emergencies, summary, onCreate, lastUpdated, rol
           </button>
         )}
       </section>
+      {emergencies.some((item) => !['completed', 'cancelled'].includes(item.status)) && <section className="alert-strip" role="status"><span className="alert-pulse" /><div><b>{emergencies.filter((item) => !['completed', 'cancelled'].includes(item.status)).length} active incident(s) require monitoring</b><small>Live dispatch queue · statuses update from the backend stream</small></div><span className="alert-label">ACTION REQUIRED</span></section>}
       <section className="stats-grid">
         <Metric label="Total emergencies" value={summary?.total_emergencies ?? '—'} note="All recorded requests" tone="blue" />
         <Metric label="Active responses" value={summary?.active_emergencies ?? '—'} note="Requiring attention" tone="orange" />
@@ -524,7 +527,7 @@ function EmergencyRow({ item }) {
   return (
     <div className="emergency-row">
       <span className="sos-mark">SOS</span>
-      <div><b>Request #{item.id}</b><span>{item.description || 'Emergency request'}</span><small>{displayTime(item.created_at)} · {item.assigned_ambulance_id || 'Awaiting unit'}</small></div>
+      <div><b>Request #{item.id}</b><span>{item.description || 'Emergency request'}</span><small>{displayTime(item.created_at)} · {item.assigned_ambulance_id || 'Awaiting unit'}</small>{(item.estimated_distance_km != null || item.estimated_eta_minutes != null) && <small className="trip-estimate">{item.estimated_distance_km != null ? `${Number(item.estimated_distance_km).toFixed(1)} km` : 'Distance pending'} · {item.estimated_eta_minutes != null ? `${item.estimated_eta_minutes} min ETA` : 'ETA pending'}</small>}</div>
       <Status status={item.status} />
     </div>
   )
@@ -592,6 +595,7 @@ function SosPage({
           <span className="eyebrow">YOUR LATEST REQUEST</span>
           <h3>Request #{ownEmergency.id}</h3>
           <Status status={ownEmergency.status} />
+          {(ownEmergency.estimated_distance_km != null || ownEmergency.estimated_eta_minutes != null) && <div className="estimate-pair"><span><b>{ownEmergency.estimated_distance_km == null ? '—' : `${Number(ownEmergency.estimated_distance_km).toFixed(1)} km`}</b><small>Estimated distance</small></span><span><b>{ownEmergency.estimated_eta_minutes == null ? '—' : `${ownEmergency.estimated_eta_minutes} min`}</b><small>Estimated arrival</small></span></div>}
           <p>
             {ownEmergency.assigned_ambulance_id
               ? `Assigned to ${ownEmergency.assigned_ambulance_id}`
@@ -645,6 +649,7 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
           <h3>{item.description || 'Emergency request'}</h3>
           <p>Ambulance {item.assigned_ambulance_id || 'pending'} · {displayTime(item.created_at)}</p>
           <p className="coordinates">{Number(item.latitude).toFixed(4)}, {Number(item.longitude).toFixed(4)}</p>
+          {(item.estimated_distance_km != null || item.estimated_eta_minutes != null) && <p className="trip-estimate">Dispatch estimate: {item.estimated_distance_km != null ? `${Number(item.estimated_distance_km).toFixed(1)} km` : '—'} · {item.estimated_eta_minutes != null ? `${item.estimated_eta_minutes} min ETA` : 'ETA unavailable'}</p>}
           {response && <p className="response-state">Your response: <b>{prettyStatus(response.response)}</b> · {prettyStatus(response.readiness)}</p>}
           <div className="button-row">
             <button className="button button-quiet" disabled={busy} onClick={() => onRespond(item, 'rejected')} type="button">Decline</button>
@@ -661,10 +666,49 @@ function HospitalPage({ hospitals, selectedHospital, setHospital, calls, respons
   )
 }
 
-function AnalyticsPage({ summary, sensorAnalytics }) {
+function AnalyticsPage({ summary, sensorAnalytics, onRefresh }) {
   const daily = summary?.daily || []
   const statuses = Object.entries(summary?.emergency_statuses || {}).map(([status, count]) => ({ status: prettyStatus(status), count }))
   const [syntheticNotice, setSyntheticNotice] = useState('')
+  const [sourceFilter, setSourceFilter] = useState('all')
+  const [filteredAnalytics, setFilteredAnalytics] = useState(sensorAnalytics)
+
+  useEffect(() => {
+    let active = true
+    if (sourceFilter === 'all') {
+      return () => { active = false }
+    }
+    api.get('/api/analytics/sensors', { params: { source: sourceFilter } })
+      .then((response) => {
+        if (active) setFilteredAnalytics(response.data)
+      })
+      .catch(() => {
+        if (active) setFilteredAnalytics(null)
+      })
+    return () => { active = false }
+  }, [sourceFilter, sensorAnalytics])
+
+  const analytics = sourceFilter === 'all' ? sensorAnalytics : (filteredAnalytics || null)
+  const haversineKm = (from, to) => {
+    const radians = (value) => value * Math.PI / 180
+    const latitudeDelta = radians(to.latitude - from.latitude)
+    const longitudeDelta = radians(to.longitude - from.longitude)
+    const value = Math.sin(latitudeDelta / 2) ** 2
+      + Math.cos(radians(from.latitude)) * Math.cos(radians(to.latitude))
+      * Math.sin(longitudeDelta / 2) ** 2
+    return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value))
+  }
+  const latestByUnit = new Map()
+  for (const reading of analytics?.series || []) latestByUnit.set(reading.ambulance_id, reading)
+  const reference = { latitude: 17.385, longitude: 78.4867 }
+  const distanceRows = [...latestByUnit.values()]
+    .filter((row) => Number.isFinite(Number(row.latitude)) && Number.isFinite(Number(row.longitude)))
+    .map((row) => ({ ...row, distance_km: haversineKm(reference, { latitude: Number(row.latitude), longitude: Number(row.longitude) }) }))
+    .sort((a, b) => a.distance_km - b.distance_km)
+  const alerts = [
+    ...(analytics?.threshold_alerts || []).map((alert) => ({ ...alert, label: `Battery ${alert.value}%`, severity: 'critical' })),
+    ...(analytics?.anomalies || []).slice(0, 20).map((alert) => ({ ...alert, label: `${prettyStatus(alert.field)} anomaly`, severity: 'warning' })),
+  ].slice(0, 12)
 
   async function exportTelemetry() {
     try {
@@ -687,6 +731,7 @@ function AnalyticsPage({ summary, sensorAnalytics }) {
         count: 96,
         seed: 'mediroute',
         ambulance_id: 'SYNTH-001',
+        persist: true,
       })
       const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -695,7 +740,8 @@ function AnalyticsPage({ summary, sensorAnalytics }) {
       link.download = 'synthetic-iot-data.json'
       link.click()
       URL.revokeObjectURL(url)
-      setSyntheticNotice('Synthetic dataset generated and downloaded.')
+      setSyntheticNotice(response.data.persisted ? `Generated ${response.data.count} labeled synthetic readings and stored them in telemetry.` : 'Synthetic dataset generated and downloaded.')
+      if (response.data.persisted) await onRefresh()
     } catch (requestError) {
       setSyntheticNotice(requestError.response?.data?.error || 'Synthetic generation failed.')
     }
@@ -703,29 +749,37 @@ function AnalyticsPage({ summary, sensorAnalytics }) {
 
   return (
     <>
-      <PageIntro eyebrow="DATABASE-BACKED METRICS" title="Response analytics" text="Metrics are computed from records returned by the backend." />
-      <section className="stats-grid">
-        <Metric label="Completed journeys" value={summary?.completed_emergencies ?? '—'} note="Completed responses" tone="green" />
-        <Metric label="Assigned units" value={summary?.assigned_ambulances ?? '—'} note="Currently dispatched" tone="orange" />
-        <Metric label="Hospital accepts" value={summary?.accepted_hospital_responses ?? '—'} note="Recorded responses" tone="blue" />
-        <Metric label="Hospital declines" value={summary?.rejected_hospital_responses ?? '—'} note="Recorded responses" tone="purple" />
-      </section>
-      {sensorAnalytics && (
+      <PageIntro eyebrow="IOT OPERATIONS" title="Telemetry command center" text="Source-aware live and stored sensor observations. Synthetic readings are never represented as physical measurements." />
+      <div className="analytics-toolbar">
+        <label>Data source<select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}><option value="all">All sources</option><option value="physical">Physical</option><option value="wokwi">Wokwi</option><option value="synthetic">Synthetic</option><option value="historical">Historical</option></select></label>
+        <span className="stream-state"><i /> Stream refresh active</span>
+      </div>
+      {analytics && (
         <section className="stats-grid">
-          <Metric label="Sensor readings" value={sensorAnalytics.count ?? 0} note="Stored telemetry records" tone="blue" />
-          <Metric label="Mean speed" value={sensorAnalytics.speed?.mean == null ? '—' : `${sensorAnalytics.speed.mean}`} note="Recorded units" tone="orange" />
-          <Metric label="Mean battery" value={sensorAnalytics.battery?.mean == null ? '—' : `${sensorAnalytics.battery.mean}%`} note="Recorded units" tone="green" />
-          <Metric label="Anomalies" value={sensorAnalytics.anomalies?.length ?? 0} note="Z-score threshold ≥ 2.5" tone="purple" />
+          <Metric label="Sensor readings" value={analytics.count ?? 0} note="Stored telemetry records" tone="blue" />
+          <Metric label="Mean speed" value={analytics.speed?.mean == null ? '—' : `${analytics.speed.mean}`} note="Recorded units" tone="orange" />
+          <Metric label="Mean battery" value={analytics.battery?.mean == null ? '—' : `${analytics.battery.mean}%`} note="Recorded units" tone="green" />
+          <Metric label="Active alerts" value={alerts.length} note="Threshold and anomaly signals" tone="purple" />
         </section>
       )}
+      <section className="analytics-split">
+        <article className="panel alerts-panel">
+          <div className="panel-heading"><div><span className="eyebrow">SIGNALS</span><h3>Alerts</h3></div><span className="count-badge">{alerts.length}</span></div>
+          {alerts.length ? <div className="alerts-list">{alerts.map((alert, index) => <div className={`alert-row ${alert.severity}`} key={`${alert.ambulance_id}-${alert.field || alert.type}-${index}`}><i /><div><b>{alert.label}</b><span>{alert.ambulance_id} · {alert.source || 'unknown source'}</span></div><small>{displayTime(alert.recorded_at)}</small></div>)}</div> : <Empty title="No active alerts" text="Threshold and anomaly signals will appear here." />}
+        </article>
+        <article className="panel distance-panel">
+          <div className="panel-heading"><div><span className="eyebrow">LOCATION</span><h3>Nearest source estimates</h3></div></div>
+          {distanceRows.length ? <div className="distance-list">{distanceRows.slice(0, 8).map((row) => <div className="distance-row" key={row.ambulance_id}><b>{row.ambulance_id}</b><div><span style={{ width: `${Math.max(8, 100 - row.distance_km * 8)}%` }} /></div><strong>{row.distance_km < 1 ? `${Math.round(row.distance_km * 1000)} m` : `${row.distance_km.toFixed(1)} km`}</strong></div>)}</div> : <Empty title="No location estimates" text="Stored latitude and longitude readings are required." />}
+        </article>
+      </section>
       <div className="button-row">
         <button className="button button-primary" onClick={exportTelemetry} type="button">Export telemetry CSV</button>
-        <button className="button button-quiet" onClick={generateSynthetic} type="button">Generate synthetic JSON</button>
+        <button className="button button-quiet" onClick={generateSynthetic} type="button">Generate & ingest synthetic series</button>
       </div>
       {syntheticNotice && <div className="notice success-notice" role="status">{syntheticNotice}</div>}
       <section className="chart-grid">
         <Suspense fallback={<div className="panel chart-card">Loading charts…</div>}>
-          <AnalyticsCharts daily={daily} statuses={statuses} series={sensorAnalytics?.series || []} />
+          <AnalyticsCharts daily={daily} statuses={statuses} series={analytics?.series || []} />
         </Suspense>
       </section>
     </>
