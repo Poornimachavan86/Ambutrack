@@ -114,6 +114,9 @@ def receive_telemetry():
                 "p_speed": telemetry["speed"],
                 "p_battery": telemetry["battery"],
                 "p_source": telemetry["source"],
+                "p_temperature": telemetry["temperature"],
+                "p_humidity": telemetry["humidity"],
+                "p_analog_input": telemetry["analog_input"],
             },
         ).execute()
         record = parse_rpc_result(result.data)

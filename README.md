@@ -48,6 +48,8 @@ npm run dev
 - `POST /api/hospitals/{id}/response`
 - `GET /api/analytics/summary`
 - `GET /api/analytics/sensors?source=wokwi&ambulance_id=AMB001`
+- `GET /api/analytics/sensors/export`
+- `POST /api/analytics/synthetic`
 
 ## Wokwi
 

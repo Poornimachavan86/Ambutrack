@@ -169,6 +169,19 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
   const [description, setDescription] = useState('')
   const [hospitalId, setHospitalId] = useState('')
   const [emergencyId, setEmergencyId] = useState('')
+  const [commandOpen, setCommandOpen] = useState(false)
+
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen((open) => !open)
+      }
+      if (event.key === 'Escape') setCommandOpen(false)
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
 
   const applyDashboard = useCallback((dashboard) => {
     setAmbulances(dashboard.ambulances)
@@ -335,10 +348,32 @@ function DashboardApp({ initialPage = 'overview', role = 'admin' }) {
 
   return (
     <div className="app-shell">
+      {commandOpen && (
+        <div className="command-backdrop" onMouseDown={() => setCommandOpen(false)}>
+          <section className="command-palette" onMouseDown={(event) => event.stopPropagation()}>
+            <span className="eyebrow">COMMAND PALETTE</span>
+            <div className="command-actions">
+              {visiblePages.map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setPage(id)
+                    setCommandOpen(false)
+                  }}
+                  type="button"
+                >
+                  <span>{label}</span>
+                  <kbd>Open</kbd>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
       <aside className="sidebar">
         <a className="brand" href="/" onClick={(event) => event.preventDefault()}>
           <span className="brand-mark">M</span>
-          <span><strong>MediRoute</strong><small>Emergency operations</small></span>
+          <span><strong>MediRoute</strong><small>IoT analytics operations</small></span>
         </a>
         <span className="nav-caption">WORKSPACE</span>
         <nav aria-label="Main navigation">
@@ -549,7 +584,7 @@ function SosPage({
         <label>Latitude<input max="90" min="-90" onChange={(event) => setCoords({ ...coords, latitude: event.target.value })} required step="any" type="number" value={coords.latitude} /></label>
         <label>Longitude<input max="180" min="-180" onChange={(event) => setCoords({ ...coords, longitude: event.target.value })} required step="any" type="number" value={coords.longitude} /></label>
         <button className="button button-quiet" onClick={onLocate} type="button">◎ Use my current location</button>
-        <label>Notes for dispatch <small>Optional</small><textarea maxLength="500" onChange={(event) => setDescription(event.target.value)} placeholder="Briefly describe the request" rows="3" value={description} /></label>
+        <label>Notes for dispatch <small>Optional</small><textarea aria-label="Notes for dispatch" maxLength="500" onChange={(event) => setDescription(event.target.value)} rows="3" value={description} /></label>
         <button className="button button-danger wide-button" disabled={busy} type="submit">{busy ? 'Sending…' : 'Send emergency request'}</button>
       </form>
       {ownEmergency && (

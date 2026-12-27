@@ -26,7 +26,7 @@ function AppRouter() {
         path="/admin/dashboard"
         element={
           <ProtectedRoute role="admin">
-            <DashboardApp role="admin" />
+            <DashboardApp initialPage="analytics" role="admin" />
           </ProtectedRoute>
         }
       />

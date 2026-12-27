@@ -49,16 +49,16 @@ function LandingPage() {
       </nav>
       <section className="landing-hero">
         <div className="landing-copy">
-          <span className="eyebrow" data-hero-reveal>SMART EMERGENCY RESPONSE · HYDERABAD</span>
-          <h1 data-hero-reveal>Every second matters.<br /><em>We route the nearest help.</em></h1>
+          <span className="eyebrow" data-hero-reveal>IOT TIME-SERIES ANALYTICS</span>
+          <h1 data-hero-reveal>Observe every signal.<br /><em>Understand every trend.</em></h1>
           <p data-hero-reveal>
-            MediRoute connects emergency requests, live ambulance telemetry,
-            automated dispatch, hospitals, and journey tracking in one secure
-            operations network.
+            MediRoute analyzes connected-device telemetry, historical measurements,
+            Wokwi simulations, and explicitly labeled synthetic datasets from one
+            source-aware operations workspace.
           </p>
           <div className="landing-actions" data-hero-reveal>
-            <Link className="button button-danger" to="/login">Request emergency help</Link>
-            <Link className="button landing-secondary" to="/admin/login">Open control room</Link>
+            <Link className="button button-primary" to="/admin/login">Open analytics workspace</Link>
+            <Link className="button landing-secondary" to="/login">Account access</Link>
           </div>
           <div className="landing-proof" data-hero-reveal>
             <span><b>Source</b> labeled telemetry</span>
@@ -70,7 +70,7 @@ function LandingPage() {
           <div className="preview-glow" />
           <div className="preview-card">
             <div className="preview-top">
-              <span>LIVE RESPONSE NETWORK</span>
+              <span>DATA SOURCE STATUS</span>
               <i />
             </div>
             <div className="preview-map">
@@ -82,18 +82,18 @@ function LandingPage() {
               <b className="preview-ambulance">+</b>
             </div>
             <div className="preview-metrics">
-              <span><small>Telemetry</small><b>Awaiting source</b></span>
-              <span><small>History</small><b>Stored</b></span>
-              <span><small>Status</small><b>No live claim</b></span>
+              <span><small>Actual</small><b>Source verified</b></span>
+              <span><small>Wokwi</small><b>Clearly labeled</b></span>
+              <span><small>Synthetic</small><b>Never physical</b></span>
             </div>
           </div>
         </div>
       </section>
       <section className="landing-roles">
-        <Link to="/login"><span>01</span><b>Patient</b><p>Request SOS and track your emergency.</p></Link>
-        <Link to="/driver/login"><span>02</span><b>Driver</b><p>Receive assignments and follow the journey.</p></Link>
-        <Link to="/hospital/login"><span>03</span><b>Hospital</b><p>Accept incoming patients and prepare capacity.</p></Link>
-        <Link to="/admin/login"><span>04</span><b>Admin</b><p>Monitor fleet, emergencies, and analytics.</p></Link>
+        <Link to="/admin/login"><span>01</span><b>Analytics</b><p>Explore stored measurements and time-series trends.</p></Link>
+        <Link to="/admin/login"><span>02</span><b>Fleet</b><p>Monitor source-labeled connected-device telemetry.</p></Link>
+        <Link to="/admin/login"><span>03</span><b>Anomalies</b><p>Inspect statistically unusual observations.</p></Link>
+        <Link to="/admin/login"><span>04</span><b>Reports</b><p>Filter, analyze, and export historical data.</p></Link>
       </section>
     </main>
   )

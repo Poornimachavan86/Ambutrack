@@ -3,7 +3,7 @@
   "author": "MediRoute",
   "editor": "wokwi",
   "parts": [
-    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": { "env": "micropython-20220618-v1.19.1" } },
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
     { "type": "wokwi-dht22", "id": "dht1", "top": -40, "left": 220, "attrs": {} },
     { "type": "wokwi-potentiometer", "id": "pot1", "top": 90, "left": 220, "attrs": {} },
     { "type": "wokwi-led", "id": "statusLed", "top": 180, "left": 220, "attrs": { "color": "green" } }

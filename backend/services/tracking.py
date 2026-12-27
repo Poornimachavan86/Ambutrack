@@ -13,6 +13,9 @@ def normalize_telemetry(payload):
     longitude = _finite_number(payload.get("longitude", payload.get("lng")), "longitude")
     speed = _finite_number(payload.get("speed", 0), "speed")
     battery = _finite_number(payload.get("battery", 0), "battery")
+    temperature = _finite_number(payload.get("temperature", 0), "temperature")
+    humidity = _finite_number(payload.get("humidity", 0), "humidity")
+    analog_input = _finite_number(payload.get("analog_input", 0), "analog_input")
     source = str(payload.get("source", "physical")).strip().lower()
     if source not in {"physical", "wokwi", "synthetic", "historical"}:
         raise ValueError("source must be physical, wokwi, synthetic, or historical.")
@@ -32,6 +35,9 @@ def normalize_telemetry(payload):
         "longitude": longitude,
         "speed": speed,
         "battery": battery,
+        "temperature": temperature,
+        "humidity": humidity,
+        "analog_input": analog_input,
         "source": source,
     }
 

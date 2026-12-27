@@ -131,7 +131,7 @@ def sensor_analytics():
         query = (
             _db()
             .table("ambulance_telemetry")
-            .select("ambulance_id,recorded_at,speed,battery,source")
+            .select("ambulance_id,recorded_at,speed,battery,temperature,humidity,analog_input,source")
             .order("recorded_at", desc=True)
             .limit(2000)
         )
@@ -192,6 +192,9 @@ def sensor_analytics():
                     "recorded_at": row.get("recorded_at"),
                     "speed": row.get("speed"),
                     "battery": row.get("battery"),
+                    "temperature": row.get("temperature"),
+                    "humidity": row.get("humidity"),
+                    "analog_input": row.get("analog_input"),
                     "source": row.get("source"),
                     "ambulance_id": row.get("ambulance_id"),
                 }
@@ -211,7 +214,7 @@ def export_sensor_analytics():
         query = (
             _db()
             .table("ambulance_telemetry")
-            .select("ambulance_id,recorded_at,speed,battery,source")
+            .select("ambulance_id,recorded_at,speed,battery,temperature,humidity,analog_input,source")
             .order("recorded_at", desc=True)
             .limit(2000)
         )
@@ -221,7 +224,7 @@ def export_sensor_analytics():
         output = StringIO()
         writer = csv.DictWriter(
             output,
-            fieldnames=["ambulance_id", "recorded_at", "speed", "battery", "source"],
+            fieldnames=["ambulance_id", "recorded_at", "speed", "battery", "temperature", "humidity", "analog_input", "source"],
         )
         writer.writeheader()
         writer.writerows(rows)
@@ -261,6 +264,9 @@ def generate_synthetic_analytics():
             "recorded_at": timestamp.isoformat(),
             "speed": round(max(0, speed), 2),
             "battery": round(max(0, battery), 2),
+            "temperature": round(24 + 3 * math.sin(index / 12) + rng.gauss(0, 0.35), 2),
+            "humidity": round(max(20, min(95, 58 + 8 * math.cos(index / 15) + rng.gauss(0, 1.5))), 2),
+            "analog_input": round(max(0, min(4095, 2100 + 900 * math.sin(index / 10) + rng.gauss(0, 80))), 2),
             "source": "synthetic",
         })
     return jsonify({
