@@ -96,9 +96,18 @@ def register():
             ),
             201,
         )
-    except Exception:
-        current_app.logger.exception("Failed to register user")
-        return jsonify({"error": "Registration failed. The email may already exist."}), 409
+    except Exception as error:
+        message = str(error).lower()
+        current_app.logger.info("Registration rejected for %s: %s", email, error)
+        if "already" in message or "registered" in message or "exist" in message:
+            return jsonify({
+                "error": "An account with this email already exists.",
+                "code": "EMAIL_EXISTS",
+            }), 409
+        return jsonify({
+            "error": "Registration failed. Check your account settings or Supabase configuration.",
+            "code": "REGISTRATION_FAILED",
+        }), 400
 
 
 @auth_api.post("/auth/login")
@@ -130,9 +139,12 @@ def login():
                 "refresh_token": getattr(session, "refresh_token", None),
             }
         )
-    except Exception:
-        current_app.logger.exception("Failed to sign in user")
-        return jsonify({"error": "Invalid email or password."}), 401
+    except Exception as error:
+        current_app.logger.info("Sign-in rejected for %s: %s", email, error)
+        return jsonify({
+            "error": "Invalid email or password.",
+            "code": "INVALID_CREDENTIALS",
+        }), 401
 
 
 @auth_api.get("/auth/me")

@@ -26,7 +26,12 @@ function AuthPage({ role = 'patient', mode = 'login' }) {
       }
       navigate(`/${role}/dashboard`, { replace: true })
     } catch (requestError) {
-      setError(requestError.response?.data?.error || 'Authentication failed.')
+      const response = requestError.response?.data
+      if (response?.code === 'EMAIL_EXISTS') {
+        setError('An account with this email already exists. Sign in instead.')
+      } else {
+        setError(response?.error || 'Authentication failed.')
+      }
     } finally {
       setBusy(false)
     }
