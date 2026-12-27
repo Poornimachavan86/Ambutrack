@@ -1,0 +1,68 @@
+import { Link } from 'react-router-dom'
+
+function LandingPage() {
+  return (
+    <main className="landing-page">
+      <nav className="landing-nav">
+        <Link className="landing-brand" to="/">
+          <span>M</span>
+          <b>MediRoute</b>
+        </Link>
+        <div>
+          <Link to="/login">Patient login</Link>
+          <Link to="/admin/login">Admin login</Link>
+        </div>
+      </nav>
+      <section className="landing-hero">
+        <div className="landing-copy">
+          <span className="eyebrow">SMART EMERGENCY RESPONSE · HYDERABAD DEMO</span>
+          <h1>Every second matters.<br /><em>We route the nearest help.</em></h1>
+          <p>
+            MediRoute connects emergency requests, live ambulance telemetry,
+            automated dispatch, hospitals, and journey tracking in one secure
+            operations network.
+          </p>
+          <div className="landing-actions">
+            <Link className="button button-danger" to="/login">Request emergency help</Link>
+            <Link className="button landing-secondary" to="/admin/login">Open control room</Link>
+          </div>
+          <div className="landing-proof">
+            <span><b>25+</b> fleet units</span>
+            <span><b>Live</b> GPS telemetry</span>
+            <span><b>Role</b> protected access</span>
+          </div>
+        </div>
+        <div className="landing-preview">
+          <div className="preview-glow" />
+          <div className="preview-card">
+            <div className="preview-top">
+              <span>LIVE RESPONSE NETWORK</span>
+              <i />
+            </div>
+            <div className="preview-map">
+              <span className="map-road road-one" />
+              <span className="map-road road-two" />
+              <span className="map-pulse pulse-one" />
+              <span className="map-pulse pulse-two" />
+              <span className="map-pulse pulse-three" />
+              <b className="preview-ambulance">+</b>
+            </div>
+            <div className="preview-metrics">
+              <span><small>Nearest unit</small><b>AMB001</b></span>
+              <span><small>Route ETA</small><b>4 min</b></span>
+              <span><small>Status</small><b>En route</b></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="landing-roles">
+        <Link to="/login"><span>01</span><b>Patient</b><p>Request SOS and track your emergency.</p></Link>
+        <Link to="/driver/login"><span>02</span><b>Driver</b><p>Receive assignments and follow the journey.</p></Link>
+        <Link to="/hospital/login"><span>03</span><b>Hospital</b><p>Accept incoming patients and prepare capacity.</p></Link>
+        <Link to="/admin/login"><span>04</span><b>Admin</b><p>Monitor fleet, emergencies, and analytics.</p></Link>
+      </section>
+    </main>
+  )
+}
+
+export default LandingPage
